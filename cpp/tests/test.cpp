@@ -25,6 +25,35 @@ go_bandit([]() {
         AssertThat(a.tree_size(), Is().EqualTo(1u));
       });
 
+      it("constructs one set per distinct group of anagrams", []() {
+        static size_t constructed;
+        struct counting_set : std::unordered_set<std::string>
+        {
+          // A set can be a member without supporting standalone allocation.
+          static void* operator new(size_t) = delete;
+          counting_set() { ++constructed; }
+        };
+
+        constructed = 0;
+        anatree<std::string, std::less<char>, counting_set> a;
+        AssertThat(constructed, Is().EqualTo(0u));
+
+        a.insert("abd");
+        a.insert("dab");
+        a.insert("abd");
+        AssertThat(a.contains("ab"), Is().False());
+        AssertThat(a.has_anagram_of("ba"), Is().False());
+        AssertThat(constructed, Is().EqualTo(1u));
+
+        a.insert("ba");
+        a.insert("abc");
+        AssertThat(a.contains("ba"), Is().True());
+        AssertThat(constructed, Is().EqualTo(3u));
+
+        a.clear();
+        AssertThat(constructed, Is().EqualTo(3u));
+      });
+
       it("can report size of { '' }", []() {
         anatree<> a;
         a.insert("");
@@ -192,8 +221,11 @@ go_bandit([]() {
 
         // Check is an independent deep copy
         a2.insert("a");
+        a2.insert("ba");
 
         AssertThat(a1.contains("a"), Is().False());
+        AssertThat(a1.contains("ba"), Is().False());
+        AssertThat(a2.contains("ba"), Is().True());
       });
 
       it("can move-construct an empty Anatree", []() {

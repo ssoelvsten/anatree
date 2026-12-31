@@ -90,6 +90,12 @@ private:
   using value_type = typename T::value_type;
 
 private:
+  // Keep Set as a member so custom sets need no standalone operator new.
+  struct word_set
+  {
+    Set values;
+  };
+
   //////////////////////////////////////////////////////////////////////////////
   /// \brief Individual node of the Anatree.
   //////////////////////////////////////////////////////////////////////////////
@@ -116,9 +122,12 @@ private:
     ptr m_children[2] = { nullptr, nullptr };
 
     ////////////////////////////////////////////////////////////////////////////
-    /// \brief Set of words that are anagrams of the path up to this node.
+    /// \brief Anagrams of the path up to this node, allocated on first insertion.
     ////////////////////////////////////////////////////////////////////////////
-    Set m_words;
+    std::unique_ptr<word_set> m_words;
+
+    bool has_words() const
+    { return m_words && m_words->values.size() > 0; }
 
   public:
     ////////////////////////////////////////////////////////////////////////////
@@ -250,7 +259,10 @@ private:
     }
 
     // Copy over the set of words stored within this node.
-    np->m_words = p->m_words;
+    if (p->m_words) {
+      np->m_words = std::make_unique<word_set>();
+      np->m_words->values = p->m_words->values;
+    }
     return std::move(np);
   }
 
@@ -298,10 +310,10 @@ private:
     // Case: Iterator done
     // -> Insert word
     if (curr == end) {
-      if (!p->m_words.contains(w)) {
-        m_size++;
-        p->m_words.insert(w);
-      }
+      if (p->m_words && p->m_words->values.contains(w)) { return p; }
+      if (!p->m_words) { p->m_words = std::make_unique<word_set>(); }
+      p->m_words->values.insert(w);
+      m_size++;
       return p;
     }
 
@@ -322,7 +334,6 @@ private:
       // now available as its 'false' child.
       node_ptr np = node::make_node(*curr, std::move(p), node::make_node());
       np->m_words = std::move(np->m_children[false]->m_words);
-      np->m_children[false]->m_words = Set();
       m_tree_size += 2; // <- new node and its NIL 'false' child
       np->m_children[true]  = insert__rec(std::move(np->m_children[true]), w, ++curr, end);
       return std::move(np);
@@ -390,8 +401,8 @@ private:
     // -> Add a word, if any.
     if (p->m_char == node::NIL) {
       Map ret;
-      if (p->m_words.size() > 0) {
-        ret[{}] = *p->m_words.begin();
+      if (p->has_words()) {
+        ret[{}] = *p->m_words->values.begin();
       }
       return ret;
     }
@@ -486,8 +497,8 @@ private:
     // Case: Found word of 'word_length'
     // -> Search succesful (no need to keep on searching deeper)
     if (word_length == true_edges) {
-      if (p->m_words.size() > 0) {
-        res.insert(*p->m_words.begin());
+      if (p->has_words()) {
+        res.insert(*p->m_words->values.begin());
       }
       return;
     }
@@ -515,7 +526,7 @@ public:
   has_anagram_of(const T &w) const
   {
     const node_ptr& n = find_node(w);
-    return n && n->m_words.size() > 0;
+    return n && n->has_words();
   }
 
 public:
@@ -529,7 +540,7 @@ public:
   anagrams_of(const T &w) const
   {
     const node_ptr& n = find_node(w);
-    return n ? n->m_words : Set();
+    return n && n->m_words ? n->m_words->values : Set();
   }
 
 public:
@@ -555,7 +566,10 @@ private:
                       const typename T::iterator end,
                       Set &res) const
   {
-    res.insert(p->m_words.begin(), p->m_words.end());
+    if (p->m_words) {
+      auto &words = p->m_words->values;
+      res.insert(words.begin(), words.end());
+    }
 
     // Case: Anatree is done
     // -> Stop
@@ -595,7 +609,7 @@ public:
   contains(const T &w) const
   {
     const node_ptr &n = find_node(w);
-    return n && n->m_words.contains(w);
+    return n && n->m_words && n->m_words->values.contains(w);
   }
 
 public:
