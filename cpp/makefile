@@ -54,6 +54,7 @@ tests:
 	@cd build/ && make anatree_test
 
 	@build/tests/anatree_test --reporter=info --colorizer=light
+	@cmake -P tests/install.cmake
 
 # ============================================================================ #
 #  LCOV COVERAGE REPORT

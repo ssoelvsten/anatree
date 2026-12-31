@@ -16,7 +16,7 @@ target_include_directories(anatree INTERFACE
   $<INSTALL_INTERFACE:include>)
 
 install(TARGETS anatree EXPORT anatree_targets)
-install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} DESTINATION include)
+install(FILES anatree.h DESTINATION include)
 install(EXPORT anatree_targets
   FILE anatree_config.cmake
   DESTINATION lib/cmake/anatree)
